@@ -29,8 +29,8 @@ Topic = Literal["databases", "code design", "architecture", "reliability", "team
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 CHANGES_DATA = ToolAnnotations(
     read_only_hint=False,
-    destructive_hint=False,  # it adds a loan; it doesn't delete or overwrite
-    idempotent_hint=False,  # calling it twice isn't the same as calling it once
+    destructive_hint=False,  # adds or closes a loan; never deletes one
+    idempotent_hint=False,  # a second identical call fails
     open_world_hint=False,  # it only touches our own database
 )
 
@@ -91,6 +91,30 @@ def borrow_book(
             raise ToolError(
                 f"{error.title} is already borrowed. It's due back {error.due_on}. "
                 "Use search_books with available_only to find another."
+            )
+
+
+@mcp.tool(annotations=CHANGES_DATA)
+def return_book(
+    book_id: Annotated[int, Field(description="The book's id, from search_books.")],
+    member_id: Annotated[
+        int,
+        Field(description="The id of the member who borrowed it. Ask the user; don't guess."),
+    ],
+) -> dict[str, Any]:
+    """Return a borrowed book to the library.
+
+    Needs the book's id and the id of the member who borrowed it.
+    """
+    with closing(database.connect(DATABASE_PATH)) as connection:
+        try:
+            return database.return_book(connection, book_id, member_id)
+        except database.BookNotFound:
+            raise ToolError(book_not_found_message(book_id))
+        except database.LoanNotFound:
+            # Doesn't say which id is wrong, so nobody can learn who has the book.
+            raise ToolError(
+                "No open loan matches that book and member. Check both ids with the user."
             )
 
 

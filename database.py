@@ -49,6 +49,10 @@ class MemberNotFound(Exception):
     """No member has this id."""
 
 
+class LoanNotFound(Exception):
+    """This member doesn't have this book out."""
+
+
 class BookAlreadyBorrowed(Exception):
     """The book is out. due_on says when it should be back."""
 
@@ -139,3 +143,19 @@ def borrow_book(
             (book_id, member_id, today.isoformat(), due_on),
         )
     return {"title": book["title"], "due_on": due_on}
+
+
+def return_book(
+    connection: sqlite3.Connection, book_id: int, member_id: int
+) -> dict:
+    """Mark a member's open loan of this book as returned."""
+    book = get_book(connection, book_id)
+    with connection:
+        result = connection.execute(
+            "UPDATE loans SET returned_on = ?"
+            " WHERE book_id = ? AND member_id = ? AND returned_on IS NULL",
+            (date.today().isoformat(), book_id, member_id),
+        )
+    if result.rowcount == 0:  # nothing matched, so nothing was changed
+        raise LoanNotFound(f"No open loan of book {book_id} for member {member_id}")
+    return {"success": True, "title": book["title"]}

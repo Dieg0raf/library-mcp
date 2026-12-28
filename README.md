@@ -65,7 +65,7 @@ python -m pytest
 |---|---|
 | `database.py` | Plain SQLite queries. Knows nothing about MCP. |
 | `seed.py` | Creates `library.db` with the fake data. |
-| `server.py` | The MCP part: describes three tools and passes calls to `database.py`. |
+| `server.py` | The MCP part: describes the tools and passes calls to `database.py`. |
 | `test_server.py` | Calls the tools the way an app would. |
 | `Dockerfile` | Packs the server into a container that listens over HTTP. |
 
@@ -75,4 +75,4 @@ python -m pytest
 - [x] Phase 2: MCP server and tests
 - [x] Phase 3: connect it to Claude Code
 - [x] Phase 4: run it in Docker over HTTP
-- [ ] Phase 5: add a `return_book` tool
+- [x] Phase 5: add a `return_book` tool

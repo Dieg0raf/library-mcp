@@ -27,9 +27,14 @@ async def client(tmp_path, monkeypatch):
 pytestmark = pytest.mark.anyio
 
 
-async def test_lists_three_tools(client):
+async def test_lists_all_tools(client):
     result = await client.list_tools()
-    assert [tool.name for tool in result.tools] == ["search_books", "get_book", "borrow_book"]
+    assert [tool.name for tool in result.tools] == [
+        "search_books",
+        "get_book",
+        "borrow_book",
+        "return_book",
+    ]
 
 
 async def test_search_finds_available_books_on_a_topic(client):
@@ -75,3 +80,34 @@ async def test_borrowing_with_an_unknown_member_gives_a_generic_error(client):
 
     book = await client.call_tool("get_book", {"book_id": 2})
     assert book.structured_content["available"] is True
+
+
+async def test_returning_a_book_makes_it_available(client):
+    result = await client.call_tool("return_book", {"book_id": 1, "member_id": 101})
+    assert result.structured_content == {
+        "success": True,
+        "title": "Designing Data-Intensive Applications",
+    }
+
+    book = await client.call_tool("get_book", {"book_id": 1})
+    assert book.structured_content["available"] is True
+
+
+@pytest.mark.parametrize(
+    ("book_id", "member_id"),
+    [
+        (1, 102),  # a real member, but someone else has the book
+        (1, 999),  # no such member
+        (4, 101),  # this member already returned it
+    ],
+)
+async def test_every_failed_return_gives_the_same_error(client, book_id, member_id):
+    result = await client.call_tool(
+        "return_book", {"book_id": book_id, "member_id": member_id}
+    )
+    assert result.is_error
+    assert "No open loan matches that book and member" in result.content[0].text
+
+    # Priya (101) still has book 1.
+    book = await client.call_tool("get_book", {"book_id": 1})
+    assert book.structured_content["available"] is False
