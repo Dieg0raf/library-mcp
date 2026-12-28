@@ -17,10 +17,15 @@ CREATE TABLE books (
     summary TEXT NOT NULL
 );
 
+CREATE TABLE members (
+    id   INTEGER PRIMARY KEY,
+    name TEXT NOT NULL
+);
+
 CREATE TABLE loans (
     id          INTEGER PRIMARY KEY,
     book_id     INTEGER NOT NULL REFERENCES books (id),
-    member_name TEXT NOT NULL,
+    member_id   INTEGER NOT NULL REFERENCES members (id),
     borrowed_on TEXT NOT NULL,
     due_on      TEXT NOT NULL,
     returned_on TEXT  -- empty (NULL) means the book is still out
@@ -38,6 +43,10 @@ LEFT JOIN loans ON loans.book_id = books.id AND loans.returned_on IS NULL
 
 class BookNotFound(Exception):
     """No book has this id."""
+
+
+class MemberNotFound(Exception):
+    """No member has this id."""
 
 
 class BookAlreadyBorrowed(Exception):
@@ -108,19 +117,25 @@ def get_book(connection: sqlite3.Connection, book_id: int) -> dict:
 
 
 def borrow_book(
-    connection: sqlite3.Connection, book_id: int, member_name: str
+    connection: sqlite3.Connection, book_id: int, member_id: int
 ) -> dict:
-    """Lend a book to someone and return the loan."""
+    """Lend a book to a member. Returns its title and due date."""
     book = get_book(connection, book_id)
     if not book["available"]:
         raise BookAlreadyBorrowed(book["title"], book["due_on"])
+
+    member = connection.execute(
+        "SELECT id FROM members WHERE id = ?", (member_id,)
+    ).fetchone()
+    if member is None:
+        raise MemberNotFound(f"No member with id {member_id}")
 
     today = date.today()
     due_on = (today + timedelta(days=LOAN_DAYS)).isoformat()
     with connection:  # saves the change, or undoes it if something fails
         connection.execute(
-            "INSERT INTO loans (book_id, member_name, borrowed_on, due_on)"
+            "INSERT INTO loans (book_id, member_id, borrowed_on, due_on)"
             " VALUES (?, ?, ?, ?)",
-            (book_id, member_name, today.isoformat(), due_on),
+            (book_id, member_id, today.isoformat(), due_on),
         )
-    return {"title": book["title"], "member_name": member_name, "due_on": due_on}
+    return {"title": book["title"], "due_on": due_on}

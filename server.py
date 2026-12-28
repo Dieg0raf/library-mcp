@@ -74,16 +74,19 @@ def get_book(
 @mcp.tool(annotations=CHANGES_DATA)
 def borrow_book(
     book_id: Annotated[int, Field(description="The book's id, from search_books.")],
-    member_name: Annotated[
-        str, Field(min_length=1, description="Who is borrowing it. Ask if you don't know.")
+    member_id: Annotated[
+        int, Field(description="The borrower's member id. Ask the user; don't guess.")
     ],
 ) -> dict[str, Any]:
     """Lend an available book to a member for 14 days. Returns the due date."""
     with closing(database.connect(DATABASE_PATH)) as connection:
         try:
-            return database.borrow_book(connection, book_id, member_name)
+            return database.borrow_book(connection, book_id, member_id)
         except database.BookNotFound:
             raise ToolError(book_not_found_message(book_id))
+        except database.MemberNotFound:
+            # Doesn't say the member is missing, so ids are harder to guess.
+            raise ToolError("Couldn't lend this book. Check the member id with the user.")
         except database.BookAlreadyBorrowed as error:
             raise ToolError(
                 f"{error.title} is already borrowed. It's due back {error.due_on}. "

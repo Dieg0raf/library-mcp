@@ -54,7 +54,7 @@ async def test_missing_book_tells_the_model_what_to_do(client):
 
 
 async def test_borrowing_makes_the_book_unavailable(client):
-    result = await client.call_tool("borrow_book", {"book_id": 2, "member_name": "Diego"})
+    result = await client.call_tool("borrow_book", {"book_id": 2, "member_id": 105})
     assert not result.is_error
 
     book = await client.call_tool("get_book", {"book_id": 2})
@@ -63,6 +63,15 @@ async def test_borrowing_makes_the_book_unavailable(client):
 
 
 async def test_cannot_borrow_a_book_that_is_out(client):
-    result = await client.call_tool("borrow_book", {"book_id": 1, "member_name": "Diego"})
+    result = await client.call_tool("borrow_book", {"book_id": 1, "member_id": 105})
     assert result.is_error
     assert "already borrowed" in result.content[0].text
+
+
+async def test_borrowing_with_an_unknown_member_gives_a_generic_error(client):
+    result = await client.call_tool("borrow_book", {"book_id": 2, "member_id": 999})
+    assert result.is_error
+    assert "Couldn't lend this book" in result.content[0].text
+
+    book = await client.call_tool("get_book", {"book_id": 2})
+    assert book.structured_content["available"] is True
