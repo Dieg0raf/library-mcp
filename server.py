@@ -3,15 +3,17 @@
 The model never sees this code. It sees each tool's name, description (the
 docstring) and parameters, so those are written for the model to read.
 
-Don't use print() here. The app talks to this program through its standard
-output, so anything printed would get mixed into that conversation.
+Don't use print() here. Over stdio, the app talks to this program through its
+standard output, so anything printed would get mixed into that conversation.
 """
 
+import os
 from contextlib import closing
 from typing import Annotated, Any, Literal
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
@@ -93,5 +95,22 @@ def book_not_found_message(book_id: int) -> str:
     return f"No book with id {book_id}. Use search_books to find valid ids."
 
 
+def run_over_http() -> None:
+    """Listen on port 8000, so apps connect to http://localhost:8000/mcp."""
+    mcp.run(
+        transport="streamable-http",
+        host="0.0.0.0",  # accept connections from outside the container
+        port=8000,
+        # Only answer requests addressed to this computer. This stops a web page
+        # from reaching the server through a made-up domain name.
+        transport_security=TransportSecuritySettings(
+            allowed_hosts=["localhost:*", "127.0.0.1:*"],
+        ),
+    )
+
+
 if __name__ == "__main__":
-    mcp.run()  # waits for an app to talk to it over standard input and output
+    if os.environ.get("LIBRARY_TRANSPORT") == "http":
+        run_over_http()  # you start it, and apps connect to it
+    else:
+        mcp.run()  # stdio: the app starts it and talks over standard input and output

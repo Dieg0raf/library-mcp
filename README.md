@@ -34,6 +34,25 @@ The second command should say `Connected`. Then start `claude` in this folder an
 
 To undo it, run `claude mcp remove library -s local`.
 
+## Run it in Docker
+
+The same tools, but as a server you start yourself and connect to over HTTP.
+
+```sh
+docker build -t library-mcp .
+docker run --rm --name library-mcp -p 127.0.0.1:8000:8000 library-mcp
+```
+
+The address is `http://localhost:8000/mcp`. Only this computer can reach it, because the server has no login. Stop it with Ctrl+C. The container has its own copy of the data, and starts fresh each time.
+
+To connect Claude Code to it, for this folder only:
+
+```sh
+claude mcp add --scope local --transport http library-docker http://localhost:8000/mcp
+```
+
+To undo that, run `claude mcp remove library-docker -s local`.
+
 ## Run the tests
 
 ```sh
@@ -48,11 +67,12 @@ python -m pytest
 | `seed.py` | Creates `library.db` with the fake data. |
 | `server.py` | The MCP part: describes three tools and passes calls to `database.py`. |
 | `test_server.py` | Calls the tools the way an app would. |
+| `Dockerfile` | Packs the server into a container that listens over HTTP. |
 
 ## Progress
 
 - [x] Phase 1: fake database
 - [x] Phase 2: MCP server and tests
 - [x] Phase 3: connect it to Claude Code
-- [ ] Phase 4: run it in Docker over HTTP
+- [x] Phase 4: run it in Docker over HTTP
 - [ ] Phase 5: add a `return_book` tool
