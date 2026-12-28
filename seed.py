@@ -44,14 +44,23 @@ BOOKS = [
      "Organizing teams so that software can flow without constant handoffs."),
 ]
 
-# book_id, member_name, borrowed how many days ago, returned how many days ago
+# id, name. The ids start at 101 so they don't get mixed up with book ids.
+MEMBERS = [
+    (101, "Priya"),
+    (102, "Marcus"),
+    (103, "Elena"),
+    (104, "Tom"),
+    (105, "Diego"),
+]
+
+# book_id, member_id, borrowed how many days ago, returned how many days ago
 # (None means the book is still out)
 LOANS = [
-    (1, "Priya", 5, None),
-    (5, "Marcus", 12, None),
-    (12, "Elena", 20, None),  # overdue: loans last 14 days
-    (4, "Priya", 40, 30),
-    (1, "Tom", 60, 48),
+    (1, 101, 5, None),
+    (5, 102, 12, None),
+    (12, 103, 20, None),  # overdue: loans last 14 days
+    (4, 101, 40, 30),
+    (1, 104, 60, 48),
 ]
 
 
@@ -63,19 +72,23 @@ def seed(path: Path | str = DATABASE_PATH) -> None:
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript(SCHEMA)
         connection.executemany("INSERT INTO books VALUES (?, ?, ?, ?, ?, ?)", BOOKS)
-        for book_id, member_name, borrowed_days_ago, returned_days_ago in LOANS:
+        connection.executemany("INSERT INTO members VALUES (?, ?)", MEMBERS)
+        for book_id, member_id, borrowed_days_ago, returned_days_ago in LOANS:
             borrowed_on = today - timedelta(days=borrowed_days_ago)
             due_on = borrowed_on + timedelta(days=LOAN_DAYS)
             returned_on = None
             if returned_days_ago is not None:
                 returned_on = (today - timedelta(days=returned_days_ago)).isoformat()
             connection.execute(
-                "INSERT INTO loans (book_id, member_name, borrowed_on, due_on, returned_on)"
+                "INSERT INTO loans (book_id, member_id, borrowed_on, due_on, returned_on)"
                 " VALUES (?, ?, ?, ?, ?)",
-                (book_id, member_name, borrowed_on.isoformat(), due_on.isoformat(), returned_on),
+                (book_id, member_id, borrowed_on.isoformat(), due_on.isoformat(), returned_on),
             )
 
 
 if __name__ == "__main__":
     seed()
-    print(f"Created {DATABASE_PATH.name} with {len(BOOKS)} books and {len(LOANS)} loans.")
+    print(
+        f"Created {DATABASE_PATH.name} with {len(BOOKS)} books, "
+        f"{len(MEMBERS)} members and {len(LOANS)} loans."
+    )
