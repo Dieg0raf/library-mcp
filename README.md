@@ -21,6 +21,19 @@ The MCP Inspector is a web page for calling tools with no AI involved. It needs 
 npx @modelcontextprotocol/inspector .venv/bin/python server.py
 ```
 
+## Connect it to Claude Code
+
+Run this inside the project folder. It adds the server to your own Claude settings, for this folder only.
+
+```sh
+claude mcp add --scope local library -- "$PWD/.venv/bin/python" "$PWD/server.py"
+claude mcp get library
+```
+
+The second command should say `Connected`. Then start `claude` in this folder and ask: "Is there a book on databases I can borrow?"
+
+To undo it, run `claude mcp remove library -s local`.
+
 ## Run the tests
 
 ```sh
@@ -40,6 +53,6 @@ python -m pytest
 
 - [x] Phase 1: fake database
 - [x] Phase 2: MCP server and tests
-- [ ] Phase 3: connect it to Claude Code
+- [x] Phase 3: connect it to Claude Code
 - [ ] Phase 4: run it in Docker over HTTP
 - [ ] Phase 5: add a `return_book` tool
